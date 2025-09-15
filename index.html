@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>太陽能柴油替代方案 ROI 計算機</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: #f0f2f5;
+            color: #333;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .container {
+            width: 100%;
+            max-width: 600px;
+            background-color: #fff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #1a73e8;
+            text-align: center;
+            margin-bottom: 25px;
+        }
+        .input-group {
+            margin-bottom: 25px;
+        }
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        input[type="range"] {
+            flex-grow: 1;
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 8px;
+            background: #ddd;
+            border-radius: 5px;
+            outline: none;
+            opacity: 0.9;
+            transition: opacity .2s;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 22px;
+            height: 22px;
+            background: #1a73e8;
+            cursor: pointer;
+            border-radius: 50%;
+            border: 3px solid #fff;
+            box-shadow: 0 0 5px rgba(0,0,0,0.2);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 22px;
+            height: 22px;
+            background: #1a73e8;
+            cursor: pointer;
+            border-radius: 50%;
+             border: 3px solid #fff;
+            box-shadow: 0 0 5px rgba(0,0,0,0.2);
+        }
+        .slider-value {
+            font-weight: bold;
+            color: #1a73e8;
+            min-width: 90px;
+            text-align: right;
+            background-color: #e8f0fe;
+            padding: 5px 10px;
+            border-radius: 5px;
+        }
+        .results {
+            margin-top: 30px;
+            border-top: 1px solid #e0e0e0;
+            padding-top: 20px;
+        }
+        .result-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid #f5f5f5;
+        }
+        .result-item:last-child {
+            border-bottom: none;
+        }
+        .result-label {
+            font-weight: 500;
+            color: #555;
+        }
+        .result-value {
+            font-size: 1.2em;
+            font-weight: bold;
+        }
+        #total-cost { color: #d93025; }
+        #annual-savings { color: #1e8e3e; }
+        #payback-period { color: #e67c00; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>太陽能柴油替代方案 ROI 計算機</h1>
+
+        <div class="input-group">
+            <label for="kw-slider">太陽能安裝容量 (kWp)</label>
+            <div class="slider-container">
+                <input type="range" id="kw-slider" min="2" max="16" value="13.365" step="0.1">
+                <span id="kw-value" class="slider-value">13.4 kWp</span>
+            </div>
+        </div>
+
+        <div class="input-group">
+            <label for="sun-hours-slider">年均等效日照時數 (小時)</label>
+            <div class="slider-container">
+                <input type="range" id="sun-hours-slider" min="800" max="1400" value="1100" step="10">
+                <span id="sun-hours-value" class="slider-value">1100 小時</span>
+            </div>
+        </div>
+
+        <div class="results">
+            <div class="result-item">
+                <span class="result-label">預估總建置成本</span>
+                <span id="total-cost" class="result-value">NT$ 0</span>
+            </div>
+            <div class="result-item">
+                <span class="result-label">預估年節省金額</span>
+                <span id="annual-savings" class="result-value">NT$ 0</span>
+            </div>
+            <div class="result-item">
+                <span class="result-label">預估投資回收時間</span>
+                <span id="payback-period" class="result-value">--</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 獲取所有需要的 HTML 元素
+        const kwSlider = document.getElementById('kw-slider');
+        const sunHoursSlider = document.getElementById('sun-hours-slider');
+        const kwValue = document.getElementById('kw-value');
+        const sunHoursValue = document.getElementById('sun-hours-value');
+        const totalCostOutput = document.getElementById('total-cost');
+        const annualSavingsOutput = document.getElementById('annual-savings');
+        const paybackPeriodOutput = document.getElementById('payback-period');
+
+        // 定義您的成本和效益參數
+        const SOLAR_PANEL_PRICE_PER_UNIT = 6862; // 單片 165W 太陽能板零售價
+        const SOLAR_PANEL_WATTAGE_PER_UNIT = 165; // 單片瓦數
+        const MPPT_PRICE_PER_UNIT = 9450; // 一台 60A MPPT 價格
+        const MPPT_KW_CAPACITY_PER_UNIT = 1.728; // 每台 MPPT 能處理的 kWp
+
+        const SUPPORT_RACK_COST_RATIO = 0.10; // 車頂架成本比例
+        const LABOR_COST_RATIO = 0.08; // 人工安裝成本比例
+
+        const SYSTEM_EFFICIENCY = 0.93; // 系統效率 (93%)
+        const KWH_TO_DIESEL_LITERS = 0.3; // 每度電可換算的柴油公升數
+        const DIESEL_PRICE_PER_LITER = 29; // 柴油每公升價格
+
+        function calculateAndDisplay() {
+            // 1. 從滑塊讀取當前值
+            const currentKw = parseFloat(kwSlider.value);
+            const currentSunHours = parseInt(sunHoursSlider.value);
+
+            // 更新滑塊旁邊的顯示數值
+            kwValue.textContent = `${currentKw.toFixed(1)} kWp`;
+            sunHoursValue.textContent = `${currentSunHours} 小時`;
+
+            // --- 成本計算 ---
+            const panelsPerKw = 1000 / SOLAR_PANEL_WATTAGE_PER_UNIT;
+            const panelCostPerKw = panelsPerKw * SOLAR_PANEL_PRICE_PER_UNIT;
+            const totalPanelCost = currentKw * panelCostPerKw;
+            const mpptCount = Math.ceil(currentKw / MPPT_KW_CAPACITY_PER_UNIT);
+            const totalMpptCost = mpptCount * MPPT_PRICE_PER_UNIT;
+            const totalEquipmentCost = totalPanelCost + totalMpptCost;
+            const rackCost = totalEquipmentCost * SUPPORT_RACK_COST_RATIO;
+            const laborCost = totalEquipmentCost * LABOR_COST_RATIO;
+            const grandTotalCost = totalEquipmentCost + rackCost + laborCost;
+
+            // --- 效益計算 ---
+            const annualKwhGeneration = currentKw * currentSunHours * SYSTEM_EFFICIENCY;
+            const annualDieselSaved = annualKwhGeneration * KWH_TO_DIESEL_LITERS;
+            const annualMonetarySavings = annualDieselSaved * DIESEL_PRICE_PER_LITER;
+
+            // --- ROI 計算 ---
+            let paybackPeriodText = '--';
+            if (annualMonetarySavings > 0) {
+                const paybackYears = grandTotalCost / annualMonetarySavings;
+                const years = Math.floor(paybackYears);
+                const months = Math.round((paybackYears - years) * 12);
+                paybackPeriodText = `${years} 年 ${months} 個月`;
+            }
+
+            // --- 更新網頁輸出 ---
+            const formatter = new Intl.NumberFormat('zh-TW', { style: 'currency', currency: 'TWD', minimumFractionDigits: 0 });
+            totalCostOutput.textContent = formatter.format(grandTotalCost);
+            annualSavingsOutput.textContent = formatter.format(annualMonetarySavings);
+            paybackPeriodOutput.textContent = paybackPeriodText;
+        }
+
+        // 為兩個滑塊添加事件監聽器，當值改變時觸發計算
+        kwSlider.addEventListener('input', calculateAndDisplay);
+        sunHoursSlider.addEventListener('input', calculateAndDisplay);
+
+        // 頁面載入時立即執行一次計算
+        document.addEventListener('DOMContentLoaded', calculateAndDisplay);
+
+    </script>
+</body>
+</html>
